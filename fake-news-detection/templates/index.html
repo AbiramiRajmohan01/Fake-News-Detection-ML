@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fake News Detector | ML Project</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 48px;
+      max-width: 780px;
+      width: 100%;
+      color: white;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+    }
+
+    .badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #7f5af0, #2cb67d);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #fff, #a8b2ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 36px;
+      font-size: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 14px;
+      padding: 18px;
+      color: white;
+      font-size: 1rem;
+      resize: vertical;
+      min-height: 160px;
+      outline: none;
+      transition: border 0.2s;
+      font-family: inherit;
+    }
+
+    textarea::placeholder { color: rgba(255,255,255,0.3); }
+    textarea:focus { border-color: #7f5af0; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(90deg, #7f5af0, #2cb67d);
+      border: none;
+      border-radius: 14px;
+      color: white;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.5px;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .result-card {
+      margin-top: 28px;
+      padding: 28px;
+      border-radius: 16px;
+      display: none;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .result-card.fake {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .result-card.real {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+
+    .result-label {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .result-card.fake .result-label { color: #f87171; }
+    .result-card.real .result-label { color: #4ade80; }
+
+    .confidence-text {
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 20px;
+      font-size: 0.95rem;
+    }
+
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 4px;
+    }
+
+    .bar-bg {
+      background: rgba(255,255,255,0.1);
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.8s ease;
+    }
+
+    .bar-fill.fake { background: linear-gradient(90deg, #ef4444, #f97316); }
+    .bar-fill.real { background: linear-gradient(90deg, #22c55e, #10b981); }
+
+    .error { color: #f87171; margin-top: 12px; font-size: 0.9rem; display: none; }
+
+    .footer {
+      margin-top: 40px;
+      text-align: center;
+      color: rgba(255,255,255,0.3);
+      font-size: 0.8rem;
+    }
+
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.2);
+      border-top: 3px solid white;
+      border-radius: 50%;
+      width: 20px; height: 20px;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">🤖 ML Powered</div>
+    <h1>Fake News Detector</h1>
+    <p class="subtitle">Paste any news article or headline. Our ML model will classify it as Real or Fake with confidence scores.</p>
+
+    <textarea id="newsText" placeholder="Paste a news headline or article text here...
+Example: 'Scientists discover new treatment for Alzheimer's disease in landmark study...'"></textarea>
+
+    <button id="analyzeBtn" onclick="analyze()">🔍 Analyze News</button>
+    <p class="error" id="errorMsg"></p>
+
+    <div class="result-card" id="resultCard">
+      <div class="result-label" id="resultLabel"></div>
+      <div class="confidence-text" id="confidenceText"></div>
+      <div class="bars">
+        <div>
+          <div class="bar-label"><span>❌ Fake Probability</span><span id="fakeProb">0%</span></div>
+          <div class="bar-bg"><div class="bar-fill fake" id="fakeBar" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="bar-label"><span>✅ Real Probability</span><span id="realProb">0%</span></div>
+          <div class="bar-bg"><div class="bar-fill real" id="realBar" style="width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Fake News Detection using Machine Learning &nbsp;|&nbsp; TF-IDF + Logistic Regression
+    </div>
+  </div>
+
+  <script>
+    async function analyze() {
+      const text = document.getElementById('newsText').value.trim();
+      const btn = document.getElementById('analyzeBtn');
+      const errorEl = document.getElementById('errorMsg');
+      const card = document.getElementById('resultCard');
+
+      errorEl.style.display = 'none';
+      card.style.display = 'none';
+
+      if (!text || text.length < 20) {
+        errorEl.textContent = '⚠️ Please enter at least 20 characters of news text.';
+        errorEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Analyzing...';
+
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+
+        const data = await res.json();
+
+        if (data.error) {
+          errorEl.textContent = data.error;
+          errorEl.style.display = 'block';
+        } else {
+          card.className = 'result-card ' + data.label.toLowerCase();
+          document.getElementById('resultLabel').textContent =
+            data.label === 'REAL' ? '✅ This appears to be REAL news' : '❌ This appears to be FAKE news';
+          document.getElementById('confidenceText').textContent =
+            `Confidence: ${data.confidence}%`;
+          document.getElementById('fakeProb').textContent = data.fake_prob + '%';
+          document.getElementById('realProb').textContent = data.real_prob + '%';
+          document.getElementById('fakeBar').style.width = data.fake_prob + '%';
+          document.getElementById('realBar').style.width = data.real_prob + '%';
+          card.style.display = 'block';
+        }
+      } catch (e) {
+        errorEl.textContent = 'Server error. Make sure the Flask app is running.';
+        errorEl.style.display = 'block';
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '🔍 Analyze News';
+    }
+
+    document.getElementById('newsText').addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') analyze();
+    });
+  </script>
+</body>
+</html>
